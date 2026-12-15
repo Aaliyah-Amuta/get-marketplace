@@ -1,180 +1,211 @@
-import streamlit as st
-from supabase import create_client
+import re
+import uuid
+from pathlib import Path
 from datetime import datetime
 
-# --------------------------------------------------
-# GET MARKETPLACE
-# --------------------------------------------------
+import streamlit as st
+from supabase import create_client
+
+# ==========================================
+# GET - GLOBAL AGRICULTURAL MARKETPLACE
+# ==========================================
 
 st.set_page_config(
-    page_title="GET Marketplace",
-    page_icon="",
+    page_title="GET | Agricultural Marketplace",
     layout="wide",
     initial_sidebar_state="collapsed"
 )
 
+# ---------------- SUPABASE CONNECTION ----------------
+
+@st.cache_resource
+def get_supabase_client():
+    url = st.secrets.get("SUPABASE_URL", "")
+    key = st.secrets.get("SUPABASE_KEY", "")
+    if not url or not key:
+        return None
+    return create_client(url, key)
+
+try:
+    supabase = get_supabase_client()
+except Exception:
+    supabase = None
+    st.error("GET could not connect to its database. Check the Supabase settings in Streamlit Secrets.")
+
+# ---------------- DESIGN ----------------
+
 st.markdown("""
 <style>
-    :root {
-        --get-green: #087443;
-        --get-gold: #D6A62E;
-        --get-bg: #F7F8F4;
-    }
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap');
 
-    .stApp {
-        background: var(--get-bg);
-        color: #17251D;
-    }
+:root {
+    --green: #087443;
+    --deep: #06452B;
+    --gold: #E8B735;
+    --cream: #FFF9E9;
+    --white: #FFFEFA;
+    --muted: #788276;
+}
 
-    [data-testid="stSidebar"] {
-        display: none;
-    }
+.stApp {
+    background: var(--cream);
+    color: #243128;
+    font-family: 'DM Sans', sans-serif;
+}
 
-    h1, h2, h3 {
-        color: #075C37;
-    }
+[data-testid="stSidebar"] { display: none; }
+header[data-testid="stHeader"] { background: var(--cream); }
+.block-container { max-width: 1100px; padding: 1.5rem 1rem 5rem; }
+h1, h2, h3 { color: var(--deep); }
+.get-logo { font-size: 42px; font-weight: 800; color: var(--green); letter-spacing: -2px; }
+.get-subtitle { color: var(--muted); font-size: 13px; letter-spacing: .4px; }
 
-    .get-brand {
-        color: #087443;
-        font-size: 36px;
-        font-weight: 800;
-        letter-spacing: -1px;
-    }
+.get-hero {
+    background: linear-gradient(120deg, #06452B, #087443);
+    color: white;
+    padding: 30px;
+    border-radius: 22px;
+    margin: 20px 0;
+}
 
-    .get-subtitle {
-        color: #68756D;
-        font-size: 15px;
-    }
+.get-hero h1, .get-hero h2, .get-hero p {
+    color: white !important;
+}
 
-    div.stButton > button {
-        background: #087443;
-        color: white;
-        border: 0;
-        border-radius: 9px;
-        min-height: 42px;
-        font-weight: 600;
-    }
+.get-gold {
+    background: var(--gold);
+    color: #292313;
+    padding: 9px 19px;
+    border-radius: 30px;
+    display: inline-block;
+    font-weight: 800;
+}
 
-    div.stButton > button:hover {
-        background: #075C37;
-        color: white;
-        border: 0;
-    }
+.get-card {
+    background: var(--white);
+    border: 1px solid #EEE5D2;
+    padding: 18px;
+    border-radius: 16px;
+    margin-bottom: 14px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.035);
+}
 
-    div[data-testid="stForm"] {
-        background: white;
-        padding: 20px;
-        border-radius: 12px;
-        border: 1px solid #E5E9E4;
-    }
+.get-price {
+    color: var(--green);
+    font-weight: 800;
+    font-size: 19px;
+}
 
-    div[data-testid="stVerticalBlockBorderWrapper"] {
-        background: white;
-        border-radius: 12px;
-    }
+.get-muted {
+    color: var(--muted);
+    font-size: 13px;
+}
 
-    .get-card {
-        background: white;
-        border: 1px solid #E5E9E4;
-        border-radius: 12px;
-        padding: 17px;
-        margin-bottom: 12px;
-    }
+.get-heading {
+    color: var(--deep);
+    font-size: 21px;
+    font-weight: 800;
+    margin: 22px 0 12px;
+}
 
-    .get-price {
-        color: #087443;
-        font-size: 20px;
-        font-weight: 750;
-    }
+div.stButton > button {
+    background: var(--white);
+    color: var(--deep);
+    border: 1px solid #E8DFC9;
+    border-radius: 12px;
+    min-height: 43px;
+    font-weight: 700;
+}
 
-    .get-muted {
-        color: #68756D;
-        font-size: 13px;
-    }
+div.stButton > button:hover {
+    border-color: var(--gold);
+    color: var(--green);
+}
 
-    .stTextInput input, .stTextArea textarea,
-    .stNumberInput input, .stSelectbox div {
-        border-radius: 8px;
-    }
+div.stButton > button[kind="primary"] {
+    background: var(--gold) !important;
+    color: #292313 !important;
+    border: 1px solid var(--gold) !important;
+}
 
-    .stRadio [role="radiogroup"] {
-        gap: 10px;
-    }
+div[data-testid="stFormSubmitButton"] button {
+    background: var(--green) !important;
+    color: white !important;
+    border-radius: 12px;
+    border: none;
+    min-height: 45px;
+    font-weight: 800;
+}
 
+.stTextInput input,
+.stTextArea textarea,
+.stNumberInput input,
+.stSelectbox div[data-baseweb="select"] {
+    background: var(--white) !important;
+    border-radius: 10px !important;
+}
+
+[data-testid="stFileUploader"] {
+    background: var(--white);
+    border: 1px dashed #D7BD73;
+    border-radius: 13px;
+    padding: 10px;
+}
+
+[data-testid="stMetric"] {
+    background: var(--white);
+    border: 1px solid #EEE5D2;
+    border-radius: 13px;
+    padding: 13px;
+}
+
+hr { border-color: #EEE5D2; }
+
+.get-empty-photo {
+    min-height: 145px;
+    border: 1px solid #EEE5D2;
+    border-radius: 14px;
+    background: #F4F0E5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #788276;
+    font-size: 14px;
+}
+
+@media(max-width: 650px) {
     .block-container {
-        padding-bottom: 90px;
+        padding-left: 12px;
+        padding-right: 12px;
     }
+
+    .get-hero { padding: 22px; }
+    .get-logo { font-size: 36px; }
+}
 </style>
 """, unsafe_allow_html=True)
 
+# ---------------- SESSION ----------------
 
-# --------------------------------------------------
-# CONNECT TO SUPABASE
-# --------------------------------------------------
-
-@st.cache_resource
-def connect_to_supabase():
-    return create_client(
-        st.secrets["SUPABASE_URL"],
-        st.secrets["SUPABASE_KEY"]
-    )
-
-
-try:
-    supabase = connect_to_supabase()
-except Exception as error:
-    st.error("GET could not connect to its database.")
-    st.caption("Check the Supabase URL and publishable key in Streamlit Secrets.")
-    st.stop()
+for key, default in {
+    "user": None,
+    "page": "Home",
+    "access_token": None,
+    "refresh_token": None,
+    "search_term": "",
+    "recipient": None,
+}.items():
+    if key not in st.session_state:
+        st.session_state[key] = default
 
 
-# --------------------------------------------------
-# SESSION
-# --------------------------------------------------
-
-if "access_token" not in st.session_state:
-    st.session_state.access_token = None
-
-if "refresh_token" not in st.session_state:
-    st.session_state.refresh_token = None
-
-if "user" not in st.session_state:
-    st.session_state.user = None
-
-if "pending_profile" not in st.session_state:
-    st.session_state.pending_profile = None
-
-if st.session_state.access_token and st.session_state.refresh_token:
-    try:
-        supabase.auth.set_session(
-            st.session_state.access_token,
-            st.session_state.refresh_token
-        )
-        current_user = supabase.auth.get_user()
-        st.session_state.user = current_user.user
-    except Exception:
-        st.session_state.access_token = None
-        st.session_state.refresh_token = None
-        st.session_state.user = None
+def go(page):
+    st.session_state.page = page
+    st.rerun()
 
 
-def save_auth_session(response):
-    session = response.session
-    user = response.user
-
-    if session and user:
-        st.session_state.access_token = session.access_token
-        st.session_state.refresh_token = session.refresh_token
-        st.session_state.user = user
-
-        if st.session_state.pending_profile:
-            profile = st.session_state.pending_profile.copy()
-            profile["id"] = user.id
-
-            supabase.table("profiles").upsert(profile).execute()
-            st.session_state.pending_profile = None
-
-        st.rerun()
+def data_rows(response):
+    return response.data or []
 
 
 def get_profile(user_id):
@@ -182,315 +213,656 @@ def get_profile(user_id):
         supabase.table("profiles")
         .select("*")
         .eq("id", user_id)
+        .limit(1)
         .execute()
     )
-    if result.data:
-        return result.data[0]
-    return {}
+    rows = data_rows(result)
+    return rows[0] if rows else None
 
 
-def get_profiles():
-    result = supabase.table("profiles").select("*").execute()
-    return result.data or []
+def current_user_from_session():
+    if not st.session_state.access_token or not st.session_state.refresh_token:
+        return None
+
+    try:
+        supabase.auth.set_session(
+            st.session_state.access_token,
+            st.session_state.refresh_token
+        )
+
+        auth_user = supabase.auth.get_user().user
+
+        if not auth_user:
+            return None
+
+        profile = get_profile(auth_user.id)
+
+        if not profile:
+            return None
+
+        return {
+            **profile,
+            "id": auth_user.id,
+            "email": auth_user.email or ""
+        }
+
+    except Exception:
+        return None
 
 
-def show_error(error):
-    st.error(str(error))
+def set_authenticated_user(auth_response):
+    session = getattr(auth_response, "session", None)
+    auth_user = getattr(auth_response, "user", None)
 
+    if not session or not auth_user:
+        return False
 
-# --------------------------------------------------
-# HEADER
-# --------------------------------------------------
+    st.session_state.access_token = session.access_token
+    st.session_state.refresh_token = session.refresh_token
 
-st.markdown('<div class="get-brand">GET</div>', unsafe_allow_html=True)
-st.markdown(
-    '<div class="get-subtitle">A marketplace connecting agriculture.</div>',
-    unsafe_allow_html=True
-)
-st.divider()
+    profile = get_profile(auth_user.id)
 
+    if not profile:
+        metadata = getattr(auth_user, "user_metadata", {}) or {}
 
-# --------------------------------------------------
-# SIGN IN / SIGN UP
-# --------------------------------------------------
+        profile_data = {
+            "id": auth_user.id,
+            "full_name": metadata.get("full_name", "GET member"),
+            "role": metadata.get("role", "Both"),
+            "location": metadata.get("location", ""),
+            "business_name": "",
+            "registration_number": "",
+            "phone": ""
+        }
 
-if not st.session_state.user:
+        supabase.table("profiles").upsert(profile_data).execute()
+        profile = get_profile(auth_user.id) or profile_data
 
-    st.subheader("Welcome to GET")
-    st.write("Browse the marketplace or create an account to buy and sell.")
-
-    auth_tab = st.tabs(["Sign in", "Create account"])
-
-    with auth_tab[0]:
-        with st.form("login_form"):
-            email = st.text_input("Email address")
-            password = st.text_input("Password", type="password")
-            login_button = st.form_submit_button(
-                "Sign in",
-                use_container_width=True
-            )
-
-        if login_button:
-            try:
-                response = supabase.auth.sign_in_with_password({
-                    "email": email.strip(),
-                    "password": password
-                })
-                save_auth_session(response)
-            except Exception as error:
-                show_error(error)
-
-    with auth_tab[1]:
-        with st.form("signup_form"):
-            full_name = st.text_input("Your full name")
-            business_name = st.text_input("Business or farm name")
-            location = st.text_input("Your location")
-            registration_number = st.text_input(
-                "CAC or business registration number (optional)"
-            )
-            email = st.text_input("Email address", key="signup_email")
-            password = st.text_input(
-                "Create a password",
-                type="password",
-                key="signup_password"
-            )
-            confirm_password = st.text_input(
-                "Confirm password",
-                type="password"
-            )
-
-            signup_button = st.form_submit_button(
-                "Create account",
-                use_container_width=True
-            )
-
-        if signup_button:
-            if not full_name.strip() or not email.strip() or not password:
-                st.warning("Please enter your name, email and password.")
-            elif password != confirm_password:
-                st.warning("Your passwords do not match.")
-            elif len(password) < 8:
-                st.warning("Your password must be at least 8 characters.")
-            else:
-                try:
-                    st.session_state.pending_profile = {
-                        "full_name": full_name.strip(),
-                        "business_name": business_name.strip(),
-                        "location": location.strip(),
-                        "registration_number": registration_number.strip()
-                    }
-
-                    response = supabase.auth.sign_up({
-                        "email": email.strip(),
-                        "password": password
-                    })
-
-                    if response.session:
-                        save_auth_session(response)
-                    else:
-                        st.success(
-                            "Your account has been created. "
-                            "Check your email to confirm it, then sign in."
-                        )
-                except Exception as error:
-                    show_error(error)
-
-    st.stop()
-
-
-# --------------------------------------------------
-# LOGGED-IN USER
-# --------------------------------------------------
-
-user = st.session_state.user
-user_id = user.id
-profile = get_profile(user_id)
-
-if not profile:
-    profile = {
-        "full_name": user.email or "GET member",
-        "business_name": "",
-        "location": "",
-        "registration_number": ""
+    st.session_state.user = {
+        **profile,
+        "id": auth_user.id,
+        "email": auth_user.email or ""
     }
 
-st.caption(
-    "Signed in as " + profile.get("full_name", "GET member")
-)
+    return True
 
 
-# --------------------------------------------------
-# NAVIGATION
-# --------------------------------------------------
+def refresh_user_profile():
+    user = st.session_state.user
 
-page = st.radio(
-    "Navigation",
-    ["Home", "Search", "Sell", "Requests", "Messages", "Profile"],
-    horizontal=True,
-    label_visibility="collapsed",
-    key="bottom_nav"
-)
+    if not user:
+        return
 
-st.divider()
+    profile = get_profile(user["id"])
+
+    if profile:
+        st.session_state.user = {
+            **profile,
+            "id": user["id"],
+            "email": user.get("email", "")
+        }
 
 
-# --------------------------------------------------
-# HOME
-# --------------------------------------------------
-
-if page == "Home":
-
-    st.title("Discover agriculture")
-    st.write("Explore products and opportunities from suppliers.")
-
-    products = (
+def fetch_products(limit=None, seller_id=None):
+    query = (
         supabase.table("products")
         .select("*")
         .order("created_at", desc=True)
-        .limit(30)
-        .execute()
-        .data or []
     )
 
-    profiles = get_profiles()
-    profile_map = {p["id"]: p for p in profiles if p.get("id")}
+    if seller_id:
+        query = query.eq("seller_id", seller_id)
 
-    if not products:
-        st.info("There are no products listed yet. Be the first to sell.")
-    else:
-        for product in products:
-            seller = profile_map.get(product.get("seller_id"), {})
-            seller_name = (
-                seller.get("business_name")
-                or seller.get("full_name")
-                or "GET supplier"
+    if limit:
+        query = query.limit(limit)
+
+    return data_rows(query.execute())
+
+
+def fetch_requests(limit=None):
+    query = (
+        supabase.table("buyer_requests")
+        .select("*")
+        .order("created_at", desc=True)
+    )
+
+    if limit:
+        query = query.limit(limit)
+
+    return data_rows(query.execute())
+
+
+def get_person(user_id):
+    try:
+        return get_profile(user_id)
+    except Exception:
+        return None
+
+
+def person_name(user_id):
+    profile = get_person(user_id)
+    return profile.get("full_name", "GET member") if profile else "GET member"
+
+
+def naira(value):
+    try:
+        return "₦{:,.0f}".format(float(value or 0))
+    except (TypeError, ValueError):
+        return "Price not set"
+
+
+def display_date(value):
+    if not value:
+        return ""
+
+    try:
+        return datetime.fromisoformat(
+            str(value).replace("Z", "+00:00")
+        ).strftime("%d %b %Y, %H:%M")
+    except Exception:
+        return str(value)
+
+
+def product_images(product):
+    urls = product.get("image_urls") or []
+
+    if isinstance(urls, str):
+        urls = [urls] if urls else []
+
+    if not urls and product.get("image_url"):
+        urls = [product["image_url"]]
+
+    return [url for url in urls if url]
+
+
+# Restore the signed-in session after Streamlit reruns.
+
+if supabase and st.session_state.user is None and st.session_state.access_token:
+    st.session_state.user = current_user_from_session()
+
+
+# ---------------- BRAND ----------------
+
+def brand():
+    st.markdown("""
+    <div class="get-logo">GET</div>
+    <div class="get-subtitle">THE GLOBAL AGRICULTURAL MARKETPLACE</div>
+    """, unsafe_allow_html=True)
+
+
+# ---------------- AUTHENTICATION ----------------
+
+def authentication():
+    if not supabase:
+        st.error(
+            "GET is not connected yet. Check SUPABASE_URL and SUPABASE_KEY in Streamlit Secrets."
+        )
+        return
+
+    left, right = st.columns(2, gap="large")
+
+    with left:
+        st.markdown("""
+        <div class="get-hero" style="min-height:350px">
+            <h1 style="font-size:55px">GET</h1>
+            <h2>The Global Agricultural Marketplace</h2>
+            <p>Buy. Sell. Connect. Grow.</p>
+            <br>
+            <span class="get-gold">GROWING TRADE TOGETHER</span>
+        </div>
+        """, unsafe_allow_html=True)
+
+    with right:
+        brand()
+
+        login_tab, register_tab = st.tabs(
+            ["Sign in", "Create account"]
+        )
+
+        with login_tab:
+            with st.form("login"):
+                email = st.text_input(
+                    "Email address",
+                    key="login_email"
+                )
+
+                password = st.text_input(
+                    "Password",
+                    type="password",
+                    key="login_password"
+                )
+
+                submit = st.form_submit_button(
+                    "Sign in",
+                    use_container_width=True
+                )
+
+            if submit:
+                if not email.strip() or not password:
+                    st.error("Enter your email address and password.")
+
+                else:
+                    try:
+                        response = supabase.auth.sign_in_with_password({
+                            "email": email.strip().lower(),
+                            "password": password
+                        })
+
+                        if set_authenticated_user(response):
+                            go("Home")
+                        else:
+                            st.error(
+                                "We could not start your session. Please try again."
+                            )
+
+                    except Exception:
+                        st.error(
+                            "We couldn't sign you in. Check your details and try again."
+                        )
+
+        with register_tab:
+            with st.form("register"):
+                name = st.text_input(
+                    "Full name",
+                    key="register_name"
+                )
+
+                email = st.text_input(
+                    "Email address",
+                    key="register_email"
+                )
+
+                password = st.text_input(
+                    "Create password (minimum 10 characters)",
+                    type="password",
+                    key="register_password"
+                )
+
+                role = st.selectbox(
+                    "I want to",
+                    ["Both", "Buy", "Sell"]
+                )
+
+                location = st.text_input(
+                    "Your location",
+                    placeholder="e.g. Kano, Nigeria"
+                )
+
+                agree = st.checkbox(
+                    "I agree to use GET responsibly."
+                )
+
+                submit = st.form_submit_button(
+                    "Create account",
+                    use_container_width=True
+                )
+
+            if submit:
+                if (
+                    not name.strip()
+                    or not email.strip()
+                    or not password
+                    or not location.strip()
+                ):
+                    st.error("Please complete all required fields.")
+
+                elif len(password) < 10:
+                    st.error(
+                        "Password must have at least 10 characters."
+                    )
+
+                elif not re.match(
+                    r"^[^\s@]+@[^\s@]+\.[^\s@]+$",
+                    email.strip()
+                ):
+                    st.error("Enter a valid email address.")
+
+                elif not agree:
+                    st.error("Please accept the terms.")
+
+                else:
+                    try:
+                        response = supabase.auth.sign_up({
+                            "email": email.strip().lower(),
+                            "password": password,
+                            "options": {
+                                "data": {
+                                    "full_name": name.strip(),
+                                    "role": role,
+                                    "location": location.strip()
+                                }
+                            }
+                        })
+
+                        auth_user = getattr(response, "user", None)
+                        session = getattr(response, "session", None)
+
+                        if auth_user:
+                            profile_data = {
+                                "id": auth_user.id,
+                                "full_name": name.strip(),
+                                "role": role,
+                                "location": location.strip(),
+                                "business_name": "",
+                                "registration_number": "",
+                                "phone": ""
+                            }
+
+                            supabase.table("profiles").upsert(
+                                profile_data
+                            ).execute()
+
+                        if session and set_authenticated_user(response):
+                            go("Home")
+
+                        elif auth_user:
+                            st.success(
+                                "Your account has been created. You can now sign in."
+                            )
+
+                        else:
+                            st.error(
+                                "The account could not be created. Please try again."
+                            )
+
+                    except Exception:
+                        st.error(
+                            "We couldn't create this account. The email may already be registered, or the details may need checking."
+                        )
+
+
+# ---------------- PRODUCT CARD ----------------
+
+def product_card(product):
+    seller_id = product.get("seller_id")
+    seller = get_person(seller_id) if seller_id else None
+
+    title = product.get("title") or "Untitled product"
+    quantity = product.get("quantity", "")
+    unit = product.get("unit", "")
+    category = product.get("category", "")
+    location = product.get("location", "")
+    description = product.get("description", "")
+    images = product_images(product)
+
+    col1, col2 = st.columns([1, 2.5])
+
+    with col1:
+        if images:
+            st.image(images, use_container_width=True)
+        else:
+            st.markdown(
+                '<div class="get-empty-photo">Product image</div>',
+                unsafe_allow_html=True
             )
 
-            with st.container(border=True):
-                st.subheader(product.get("title", "Product"))
-                st.markdown(
-                    f'<div class="get-price">₦{float(product.get("price") or 0):,.2f}</div>',
-                    unsafe_allow_html=True
-                )
-                st.write(
-                    f"Available: {product.get('quantity', '')} "
-                    f"{product.get('unit', '')}"
-                )
-                st.write("Category: " + str(product.get("category", "")))
-                st.write("Location: " + str(product.get("location", "")))
-                st.caption("Supplier: " + seller_name)
+    with col2:
+        st.markdown(
+            f"<b>{title}</b>",
+            unsafe_allow_html=True
+        )
 
-                if product.get("description"):
-                    st.write(product["description"])
+        st.markdown(
+            f"<div class='get-price'>{naira(product.get('price'))}</div>",
+            unsafe_allow_html=True
+        )
 
-                st.caption(
-                    "Product ID: " + str(product.get("id", ""))
-                )
+        quantity_text = f"{quantity} {unit}".strip()
+
+        st.markdown(
+            f"<div class='get-muted'>{quantity_text} · {category} · {location}</div>",
+            unsafe_allow_html=True
+        )
+
+        if seller:
+            st.caption(
+                "Seller: " + seller.get("full_name", "GET member")
+            )
+
+        if description:
+            st.write(description)
+
+        if st.session_state.user["id"] != seller_id:
+            if st.button(
+                "Contact seller",
+                key="contact_" + str(product.get("id"))
+            ):
+                st.session_state.recipient = seller_id
+                go("Messages")
+
+    st.markdown("---")
 
 
-# --------------------------------------------------
-# SEARCH
-# --------------------------------------------------
+# ---------------- HOME ----------------
 
-elif page == "Search":
+def home_page():
+    user = st.session_state.user
 
-    st.title("Search products")
+    brand()
 
-    search_term = st.text_input(
-        "What agricultural product are you looking for?",
-        placeholder="e.g. rice, maize, tomatoes"
+    first_name = (
+        user.get("full_name") or "there"
+    ).split()[0].upper()
+
+    st.markdown(f"""
+    <div class="get-hero">
+        <p>WELCOME BACK, {first_name}</p>
+        <h1>Let's grow together.</h1>
+        <p>Discover agricultural products and connect with suppliers.</p>
+        <span class="get-gold">BUY · SELL · CONNECT</span>
+    </div>
+    """, unsafe_allow_html=True)
+
+    search, button = st.columns([4, 1])
+
+    with search:
+        term = st.text_input(
+            "Search products",
+            placeholder="Search crops, livestock, supplies...",
+            key="home_search"
+        )
+
+    with button:
+        st.write("")
+
+        if st.button("Search", type="primary"):
+            st.session_state.search_term = term
+            go("Search")
+
+    st.markdown(
+        "<div class='get-heading'>Explore GET</div>",
+        unsafe_allow_html=True
     )
 
-    category_filter = st.selectbox(
+    columns = st.columns(4)
+
+    shortcuts = [
+        ("Buy products", "Search"),
+        ("Sell products", "Sell"),
+        ("Buyer requests", "Requests"),
+        ("My profile", "Profile")
+    ]
+
+    for col, (label, destination) in zip(columns, shortcuts):
+        with col:
+            if st.button(label, use_container_width=True):
+                go(destination)
+
+    st.markdown(
+        "<div class='get-heading'>Featured products</div>",
+        unsafe_allow_html=True
+    )
+
+    try:
+        products = fetch_products(limit=8)
+
+        if products:
+            for product in products:
+                product_card(product)
+        else:
+            st.info(
+                "No products listed yet. Be the first to sell!"
+            )
+
+    except Exception:
+        st.error(
+            "Products could not be loaded. Please refresh and try again."
+        )
+
+    st.markdown(
+        "<div class='get-heading'>Latest buyer requests</div>",
+        unsafe_allow_html=True
+    )
+
+    try:
+        requests = fetch_requests(limit=4)
+
+        if requests:
+            for item in requests:
+                st.markdown(f"""
+                <div class="get-card">
+                    <b>{item.get('title', 'Buyer request')}</b>
+                    <p>{item.get('quantity', '')} {item.get('unit', '')} · {item.get('location', '')}</p>
+                    <span class="get-muted">{item.get('description') or ''}</span>
+                </div>
+                """, unsafe_allow_html=True)
+
+    except Exception:
+        st.error("Buyer requests could not be loaded.")
+
+
+# ---------------- SEARCH ----------------
+
+def search_page():
+    st.markdown(
+        "<div class='get-heading'>Find agricultural products</div>",
+        unsafe_allow_html=True
+    )
+
+    term = st.text_input(
+        "Search",
+        value=st.session_state.get("search_term", ""),
+        placeholder="Search maize, rice, tomatoes..."
+    )
+
+    category = st.selectbox(
         "Category",
         [
-            "All categories",
+            "All",
             "Grains",
-            "Fruits",
             "Vegetables",
+            "Fruits",
             "Livestock",
-            "Poultry",
-            "Fish",
             "Seeds",
-            "Fertilizer",
-            "Farm equipment",
+            "Fertiliser",
+            "Equipment",
             "Other"
         ]
     )
 
-    products = (
-        supabase.table("products")
-        .select("*")
-        .order("created_at", desc=True)
-        .execute()
-        .data or []
-    )
-
-    profiles = get_profiles()
-    profile_map = {p["id"]: p for p in profiles if p.get("id")}
-
-    for product in products:
-        title = str(product.get("title", ""))
-        category = str(product.get("category", ""))
-
-        if search_term and search_term.lower() not in title.lower():
-            continue
-
-        if (
-            category_filter != "All categories"
-            and category.lower() != category_filter.lower()
-        ):
-            continue
-
-        seller = profile_map.get(product.get("seller_id"), {})
-        seller_name = (
-            seller.get("business_name")
-            or seller.get("full_name")
-            or "GET supplier"
+    try:
+        query = (
+            supabase.table("products")
+            .select("*")
+            .order("created_at", desc=True)
         )
 
-        with st.container(border=True):
-            st.subheader(title)
-            st.markdown(
-                f'<div class="get-price">₦{float(product.get("price") or 0):,.2f}</div>',
-                unsafe_allow_html=True
+        if term.strip():
+            safe_term = term.strip()
+
+            query = query.or_(
+                f"title.ilike.%{safe_term}%,location.ilike.%{safe_term}%,description.ilike.%{safe_term}%"
             )
-            st.write(
-                f"{product.get('quantity', '')} "
-                f"{product.get('unit', '')}"
+
+        if category != "All":
+            query = query.eq("category", category)
+
+        products = data_rows(query.execute())
+
+        st.caption(str(len(products)) + " products found.")
+
+        if products:
+            for product in products:
+                product_card(product)
+        else:
+            st.info("No matching products found.")
+
+    except Exception:
+        st.error(
+            "Search is temporarily unavailable. Please try again."
+        )
+
+
+# ---------------- SELL ----------------
+
+def upload_product_images(files, user_id):
+    urls = []
+
+    for uploaded_file in files[:4]:
+        extension = Path(uploaded_file.name).suffix.lower()
+
+        safe_extension = (
+            extension
+            if extension in [".jpg", ".jpeg", ".png", ".webp"]
+            else ".jpg"
+        )
+
+        object_path = (
+            f"{user_id}/{uuid.uuid4().hex}{safe_extension}"
+        )
+
+        content_type = uploaded_file.type or "image/jpeg"
+
+        supabase.storage.from_("product-images").upload(
+            object_path,
+            uploaded_file.getvalue(),
+            {
+                "content-type": content_type,
+                "upsert": "false"
+            }
+        )
+
+        public_url = (
+            supabase.storage
+            .from_("product-images")
+            .get_public_url(object_path)
+        )
+
+        if isinstance(public_url, dict):
+            public_url = (
+                public_url.get("publicUrl")
+                or public_url.get("publicURL")
             )
-            st.write("Location: " + str(product.get("location", "")))
-            st.caption("Supplier: " + seller_name)
 
-            if product.get("description"):
-                st.write(product["description"])
+        urls.append(public_url)
+
+    return urls
 
 
-# --------------------------------------------------
-# SELL
-# --------------------------------------------------
+def sell_page():
+    st.markdown(
+        "<div class='get-heading'>Sell a product</div>",
+        unsafe_allow_html=True
+    )
 
-elif page == "Sell":
+    st.write("List your agricultural products on GET.")
 
-    st.title("List a product")
-    st.write("Add an agricultural product to the GET marketplace.")
-
-    with st.form("product_form"):
-
-        title = st.text_input("Product name")
+    with st.form("sell_product"):
+        name = st.text_input(
+            "Product name",
+            placeholder="e.g. Yellow maize"
+        )
 
         category = st.selectbox(
             "Category",
             [
                 "Grains",
-                "Fruits",
                 "Vegetables",
+                "Fruits",
                 "Livestock",
-                "Poultry",
-                "Fish",
                 "Seeds",
-                "Fertilizer",
-                "Farm equipment",
+                "Fertiliser",
+                "Equipment",
                 "Other"
             ]
         )
@@ -498,326 +870,561 @@ elif page == "Sell":
         quantity = st.number_input(
             "Amount available",
             min_value=0.0,
-            step=1.0
+            step=1.0,
+            format="%.2f"
         )
 
-        unit = st.selectbox(
+        unit_choice = st.selectbox(
             "Unit",
             [
                 "kg",
-                "tonnes",
                 "bags",
+                "tonnes",
                 "crates",
                 "pieces",
                 "litres",
-                "animals",
-                "other"
+                "heads",
+                "Other"
             ]
         )
 
+        custom_unit = ""
+
+        if unit_choice == "Other":
+            custom_unit = st.text_input("Enter unit")
+
         price = st.number_input(
-            "Price (₦)",
+            "Price in naira",
             min_value=0.0,
-            step=100.0
+            step=500.0
         )
 
         location = st.text_input(
             "Product location",
-            value=profile.get("location", "")
+            value=st.session_state.user.get("location", "")
         )
 
         description = st.text_area(
-            "Description (optional)",
-            placeholder="Add useful details about your product."
+            "Description (optional)"
         )
 
-        submit_product = st.form_submit_button(
-            "Publish product",
+        photos = st.file_uploader(
+            "Upload up to 4 product photos (optional)",
+            type=["jpg", "jpeg", "png", "webp"],
+            accept_multiple_files=True
+        )
+
+        st.caption(
+            "You can add a maximum of four photos. Each image should be 5 MB or smaller."
+        )
+
+        submit = st.form_submit_button(
+            "List product",
             use_container_width=True
         )
 
-    if submit_product:
-        if not title.strip() or quantity <= 0 or not location.strip():
-            st.warning("Enter a product name, amount and location.")
+    if submit:
+        unit = (
+            custom_unit.strip()
+            if unit_choice == "Other"
+            else unit_choice
+        )
+
+        if (
+            not name.strip()
+            or quantity <= 0
+            or not unit
+            or not location.strip()
+            or price <= 0
+        ):
+            st.error("Please complete the required fields.")
+
+        elif len(photos or []) > 4:
+            st.error("Please select no more than four photos.")
+
+        elif any(
+            photo.size > 5 * 1024 * 1024
+            for photo in (photos or [])
+        ):
+            st.error("Each photo must be 5 MB or smaller.")
+
         else:
             try:
-                supabase.table("products").insert({
-                    "seller_id": user_id,
-                    "title": title.strip(),
+                image_urls = upload_product_images(
+                    photos or [],
+                    st.session_state.user["id"]
+                )
+
+                product_data = {
+                    "seller_id": st.session_state.user["id"],
+                    "title": name.strip(),
                     "category": category,
                     "quantity": quantity,
                     "unit": unit,
                     "price": price,
                     "location": location.strip(),
-                    "description": description.strip()
-                }).execute()
+                    "description": description.strip(),
+                    "image_urls": image_urls,
+                    "image_url": image_urls[0] if image_urls else None
+                }
 
-                st.success("Your product has been published.")
+                supabase.table("products").insert(
+                    product_data
+                ).execute()
+
+                st.success("Your product has been listed!")
                 st.rerun()
-            except Exception as error:
-                show_error(error)
+
+            except Exception:
+                st.error(
+                    "Your product could not be listed. Please check your connection and try again."
+                )
 
 
-# --------------------------------------------------
-# BUYER REQUESTS
-# --------------------------------------------------
+# ---------------- BUYER REQUESTS ----------------
 
-elif page == "Requests":
-
-    st.title("Buyer requests")
-    st.write("See what buyers are looking for, or post your own request.")
+def requests_page():
+    st.markdown(
+        "<div class='get-heading'>Buyer requests</div>",
+        unsafe_allow_html=True
+    )
 
     with st.expander("Post a buyer request"):
-        with st.form("request_form"):
+        with st.form("new_request"):
+            name = st.text_input(
+                "What product do you need?"
+            )
 
-            request_title = st.text_input("What do you need?")
-            request_category = st.selectbox(
+            category = st.selectbox(
                 "Category",
                 [
                     "Grains",
-                    "Fruits",
                     "Vegetables",
+                    "Fruits",
                     "Livestock",
-                    "Poultry",
-                    "Fish",
                     "Seeds",
-                    "Fertilizer",
-                    "Farm equipment",
+                    "Fertiliser",
+                    "Equipment",
                     "Other"
-                ],
-                key="request_category"
+                ]
             )
-            request_quantity = st.number_input(
-                "Amount needed",
-                min_value=0.0,
-                step=1.0
-            )
-            request_unit = st.selectbox(
-                "Unit",
-                ["kg", "tonnes", "bags", "crates", "pieces", "litres", "other"],
-                key="request_unit"
-            )
-            request_location = st.text_input("Delivery or collection location")
-            request_description = st.text_area("Additional details (optional)")
 
-            submit_request = st.form_submit_button(
+            quantity = st.number_input(
+                "Quantity needed",
+                min_value=0.0,
+                step=1.0,
+                format="%.2f"
+            )
+
+            unit = st.selectbox(
+                "Unit",
+                [
+                    "kg",
+                    "bags",
+                    "tonnes",
+                    "crates",
+                    "pieces",
+                    "litres",
+                    "heads"
+                ]
+            )
+
+            location = st.text_input(
+                "Your location",
+                value=st.session_state.user.get("location", "")
+            )
+
+            details = st.text_area(
+                "Additional details (optional)"
+            )
+
+            submit = st.form_submit_button(
                 "Publish request",
                 use_container_width=True
             )
 
-        if submit_request:
-            if not request_title.strip() or request_quantity <= 0:
-                st.warning("Enter what you need and the amount.")
+        if submit:
+            if (
+                not name.strip()
+                or quantity <= 0
+                or not location.strip()
+            ):
+                st.error("Complete the required fields.")
+
             else:
                 try:
                     supabase.table("buyer_requests").insert({
-                        "buyer_id": user_id,
-                        "title": request_title.strip(),
-                        "category": request_category,
-                        "quantity": request_quantity,
-                        "unit": request_unit,
-                        "location": request_location.strip(),
-                        "description": request_description.strip()
+                        "buyer_id": st.session_state.user["id"],
+                        "title": name.strip(),
+                        "category": category,
+                        "quantity": quantity,
+                        "unit": unit,
+                        "location": location.strip(),
+                        "description": details.strip()
                     }).execute()
 
-                    st.success("Your request has been published.")
-                    st.rerun()
-                except Exception as error:
-                    show_error(error)
-
-    st.subheader("Latest requests")
-
-    requests = (
-        supabase.table("buyer_requests")
-        .select("*")
-        .order("created_at", desc=True)
-        .limit(50)
-        .execute()
-        .data or []
-    )
-
-    profiles = get_profiles()
-    profile_map = {p["id"]: p for p in profiles if p.get("id")}
-
-    if not requests:
-        st.info("There are no buyer requests yet.")
-    else:
-        for request in requests:
-            buyer = profile_map.get(request.get("buyer_id"), {})
-            buyer_name = (
-                buyer.get("business_name")
-                or buyer.get("full_name")
-                or "GET member"
-            )
-
-            with st.container(border=True):
-                st.subheader(request.get("title", "Buyer request"))
-                st.write(
-                    f"Amount: {request.get('quantity', '')} "
-                    f"{request.get('unit', '')}"
-                )
-                st.write("Category: " + str(request.get("category", "")))
-                st.write("Location: " + str(request.get("location", "")))
-                st.caption("Posted by: " + buyer_name)
-
-                if request.get("description"):
-                    st.write(request["description"])
-
-
-# --------------------------------------------------
-# MESSAGES
-# --------------------------------------------------
-
-elif page == "Messages":
-
-    st.title("Messages")
-    st.write("Connect with other members of the GET marketplace.")
-
-    try:
-        profiles = get_profiles()
-        other_profiles = [
-            p for p in profiles
-            if p.get("id") and p["id"] != user_id
-        ]
-
-        if not other_profiles:
-            st.info("Other members will appear here when they join GET.")
-        else:
-            profile_options = {
-                (
-                    p.get("business_name")
-                    or p.get("full_name")
-                    or "GET member"
-                ) + " — " + str(p.get("location", "")): p
-                for p in other_profiles
-            }
-
-            selected_name = st.selectbox(
-                "Choose a member",
-                list(profile_options.keys())
-            )
-
-            selected_profile = profile_options[selected_name]
-            recipient_id = selected_profile["id"]
-
-            messages = (
-                supabase.table("messages")
-                .select("*")
-                .or_(f"sender_id.eq.{user_id},recipient_id.eq.{user_id}")
-                .order("created_at")
-                .execute()
-                .data or []
-            )
-
-            conversation = [
-                m for m in messages
-                if (
-                    m.get("sender_id") == user_id
-                    and m.get("recipient_id") == recipient_id
-                ) or (
-                    m.get("sender_id") == recipient_id
-                    and m.get("recipient_id") == user_id
-                )
-            ]
-
-            st.subheader("Conversation")
-
-            if not conversation:
-                st.caption("No messages with this member yet.")
-
-            for message in conversation:
-                if message.get("sender_id") == user_id:
-                    st.markdown("**You:** " + str(message.get("content", "")))
-                else:
-                    st.markdown(
-                        "**" + selected_name + ":** "
-                        + str(message.get("content", ""))
+                    st.success(
+                        "Your request has been published."
                     )
 
-            with st.form("send_message_form"):
-                message_text = st.text_area(
-                    "Write a message",
-                    max_chars=2000
-                )
-                send_message = st.form_submit_button("Send message")
-
-            if send_message:
-                if not message_text.strip():
-                    st.warning("Write a message first.")
-                else:
-                    supabase.table("messages").insert({
-                        "sender_id": user_id,
-                        "recipient_id": recipient_id,
-                        "content": message_text.strip()
-                    }).execute()
-
                     st.rerun()
 
-    except Exception as error:
-        show_error(error)
+                except Exception:
+                    st.error(
+                        "Your request could not be published. Please try again."
+                    )
+
+    try:
+        requests = fetch_requests()
+
+        if not requests:
+            st.info("There are no buyer requests yet.")
+
+        for item in requests:
+            buyer = get_person(item.get("buyer_id"))
+
+            buyer_name = (
+                buyer.get("full_name", "GET member")
+                if buyer else "GET member"
+            )
+
+            st.markdown(f"""
+            <div class="get-card">
+                <b>{item.get('title', 'Buyer request')}</b>
+                <p>{item.get('quantity', '')} {item.get('unit', '')} · {item.get('location', '')}</p>
+                <p>{item.get('description') or ''}</p>
+                <span class="get-muted">Posted by {buyer_name}</span>
+            </div>
+            """, unsafe_allow_html=True)
+
+            if item.get("buyer_id") != st.session_state.user["id"]:
+                if st.button(
+                    "Contact buyer",
+                    key="request_contact_" + str(item.get("id"))
+                ):
+                    st.session_state.recipient = item.get("buyer_id")
+                    go("Messages")
+
+    except Exception:
+        st.error("Buyer requests could not be loaded.")
 
 
-# --------------------------------------------------
-# PROFILE
-# --------------------------------------------------
+# ---------------- MESSAGES ----------------
 
-elif page == "Profile":
+def messages_page():
+    st.markdown(
+        "<div class='get-heading'>Messages</div>",
+        unsafe_allow_html=True
+    )
 
-    st.title("My profile")
-
-    with st.form("profile_form"):
-        full_name = st.text_input(
-            "Full name",
-            value=profile.get("full_name", "")
+    try:
+        people = data_rows(
+            supabase.table("profiles")
+            .select("id,full_name,location")
+            .neq("id", st.session_state.user["id"])
+            .order("full_name")
+            .execute()
         )
 
-        business_name = st.text_input(
-            "Business or farm name",
-            value=profile.get("business_name", "")
+    except Exception:
+        st.error(
+            "Members could not be loaded. Please try again."
+        )
+        return
+
+    if not people:
+        st.info(
+            "Other GET members will appear here when they join."
+        )
+        return
+
+    people_map = {
+        f"{person.get('full_name', 'GET member')} — {person.get('location', '')}": person["id"]
+        for person in people
+    }
+
+    labels = list(people_map.keys())
+
+    default_id = st.session_state.pop("recipient", None)
+    default_index = 0
+
+    if default_id:
+        for index, label in enumerate(labels):
+            if people_map[label] == default_id:
+                default_index = index
+                break
+
+    recipient = st.selectbox(
+        "Choose a member",
+        labels,
+        index=default_index
+    )
+
+    receiver_id = people_map[recipient]
+
+    try:
+        history = data_rows(
+            supabase.table("messages")
+            .select("*")
+            .or_(
+                f"and(sender_id.eq.{st.session_state.user['id']},recipient_id.eq.{receiver_id}),and(sender_id.eq.{receiver_id},recipient_id.eq.{st.session_state.user['id']})"
+            )
+            .order("created_at")
+            .execute()
         )
 
-        location = st.text_input(
-            "Location",
-            value=profile.get("location", "")
+    except Exception:
+        history = []
+        st.warning("Message history could not be loaded.")
+
+    for message in history:
+        sender = (
+            "You"
+            if message.get("sender_id") == st.session_state.user["id"]
+            else recipient.split(" — ")[0]
         )
 
-        registration_number = st.text_input(
-            "CAC or business registration number (optional)",
-            value=profile.get("registration_number", "")
-        )
+        st.markdown(f"""
+        <div class="get-card">
+            <b>{sender}</b>
+            <p>{message.get('content', '')}</p>
+            <span class="get-muted">{display_date(message.get('created_at'))}</span>
+        </div>
+        """, unsafe_allow_html=True)
 
-        save_profile = st.form_submit_button(
-            "Save profile",
+    with st.form("send_message", clear_on_submit=True):
+        message = st.text_area("Write a message")
+
+        submit = st.form_submit_button(
+            "Send message",
             use_container_width=True
         )
 
-    if save_profile:
-        try:
-            supabase.table("profiles").upsert({
-                "id": user_id,
-                "full_name": full_name.strip(),
-                "business_name": business_name.strip(),
-                "location": location.strip(),
-                "registration_number": registration_number.strip()
-            }).execute()
+    if submit:
+        if message.strip():
+            try:
+                supabase.table("messages").insert({
+                    "sender_id": st.session_state.user["id"],
+                    "recipient_id": receiver_id,
+                    "content": message.strip()
+                }).execute()
 
-            st.success("Your profile has been updated.")
-            st.rerun()
-        except Exception as error:
-            show_error(error)
+                st.rerun()
 
-    st.divider()
-    st.subheader("Account")
-    st.write("Email: " + str(user.email or ""))
+            except Exception:
+                st.error(
+                    "Your message could not be sent. Please try again."
+                )
 
-    if st.button("Sign out", use_container_width=True):
+        else:
+            st.warning("Write a message first.")
+
+
+# ---------------- PROFILE ----------------
+
+def profile_page():
+    user = st.session_state.user
+
+    st.markdown(
+        "<div class='get-heading'>My profile</div>",
+        unsafe_allow_html=True
+    )
+
+    st.markdown(f"""
+    <div class="get-hero">
+        <h2>{user.get('full_name', 'GET member')}</h2>
+        <p>{user.get('email', '')}</p>
+        <p>{user.get('location', '')} · {user.get('role', 'Both')}</p>
+        <span class="get-gold">GET MEMBER</span>
+    </div>
+    """, unsafe_allow_html=True)
+
+    try:
+        product_count = len(
+            data_rows(
+                supabase.table("products")
+                .select("id", count="exact")
+                .eq("seller_id", user["id"])
+                .execute()
+            )
+        )
+
+        request_count = len(
+            data_rows(
+                supabase.table("buyer_requests")
+                .select("id", count="exact")
+                .eq("buyer_id", user["id"])
+                .execute()
+            )
+        )
+
+    except Exception:
+        product_count, request_count = 0, 0
+
+    c1, c2 = st.columns(2)
+
+    c1.metric("My listings", product_count)
+    c2.metric("My requests", request_count)
+
+    with st.expander("Edit business information"):
+        with st.form("business_details"):
+            business = st.text_input(
+                "Business name (optional)",
+                value=user.get("business_name") or ""
+            )
+
+            registration = st.text_input(
+                "CAC / registration number (optional)",
+                value=user.get("registration_number") or ""
+            )
+
+            phone = st.text_input(
+                "Phone number",
+                value=user.get("phone") or ""
+            )
+
+            location = st.text_input(
+                "Location",
+                value=user.get("location") or ""
+            )
+
+            submit = st.form_submit_button(
+                "Save details",
+                use_container_width=True
+            )
+
+        if submit:
+            try:
+                supabase.table("profiles").update({
+                    "business_name": business.strip(),
+                    "registration_number": registration.strip(),
+                    "phone": phone.strip(),
+                    "location": location.strip()
+                }).eq("id", user["id"]).execute()
+
+                refresh_user_profile()
+
+                st.success("Profile updated.")
+                st.rerun()
+
+            except Exception:
+                st.error(
+                    "Your profile could not be updated. Please try again."
+                )
+
+    st.markdown(
+        "<div class='get-heading'>My products</div>",
+        unsafe_allow_html=True
+    )
+
+    try:
+        mine = fetch_products(seller_id=user["id"])
+
+        if mine:
+            for product in mine:
+                images = product_images(product)
+
+                c1, c2 = st.columns([1, 2.5])
+
+                with c1:
+                    if images:
+                        st.image(
+                            images,
+                            use_container_width=True
+                        )
+                    else:
+                        st.markdown(
+                            '<div class="get-empty-photo">Product image</div>',
+                            unsafe_allow_html=True
+                        )
+
+                with c2:
+                    st.markdown(
+                        f"<b>{product.get('title', 'Untitled product')}</b>",
+                        unsafe_allow_html=True
+                    )
+
+                    st.markdown(
+                        f"<div class='get-price'>{naira(product.get('price'))}</div>",
+                        unsafe_allow_html=True
+                    )
+
+                    st.markdown(
+                        f"<span class='get-muted'>{product.get('quantity', '')} {product.get('unit', '')} · {product.get('location', '')}</span>",
+                        unsafe_allow_html=True
+                    )
+
+        else:
+            st.info(
+                "You have not listed any products yet."
+            )
+
+    except Exception:
+        st.error("Your products could not be loaded.")
+
+    if st.button("Sign out"):
         try:
             supabase.auth.sign_out()
         except Exception:
             pass
 
+        st.session_state.user = None
         st.session_state.access_token = None
         st.session_state.refresh_token = None
-        st.session_state.user = None
-        st.session_state.pending_profile = None
+        st.session_state.page = "Home"
+
         st.rerun()
+
+
+# ---------------- MAIN APP ----------------
+
+if not supabase:
+    st.error(
+        "GET needs its Supabase connection before it can open. Add the saved project URL and publishable key to Streamlit Secrets."
+    )
+
+elif not st.session_state.user:
+    authentication()
+
+else:
+    page = st.session_state.page
+
+    pages = {
+        "Home": home_page,
+        "Search": search_page,
+        "Sell": sell_page,
+        "Requests": requests_page,
+        "Messages": messages_page,
+        "Profile": profile_page
+    }
+
+    pages.get(page, home_page)()
+
+    st.markdown("---")
+
+    st.markdown(
+        "<div style='text-align:center;color:#788276;font-size:12px'>GET · Buy. Sell. Connect. Grow.</div>",
+        unsafe_allow_html=True
+    )
+
+    # Bottom navigation
+
+    nav = st.columns(5)
+
+    navigation = [
+        ("⌂", "Home"),
+        ("⌕", "Search"),
+        ("＋", "Sell"),
+        ("✉", "Messages"),
+        ("○", "Profile")
+    ]
+
+    for col, (symbol, label) in zip(nav, navigation):
+        with col:
+            if st.button(
+                symbol + "\n" + label,
+                key="nav_" + label,
+                use_container_width=True,
+                type="primary" if page == label else "secondary"
+            ):
+                go(label)
